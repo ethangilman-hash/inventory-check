@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory Check Sheet</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #fff;
+      color: #161616;
+      font: 1rem/1.4 system-ui, sans-serif;
+    }
+    main {
+      max-width: 60rem;
+      margin: auto;
+      padding: clamp(1rem, 4vw, 2.5rem);
+    }
+    h1 {
+      margin: 0 0 1.5rem;
+      font-size: clamp(1.9rem, 5vw, 3rem);
+      line-height: 1.1;
+    }
+    h2 {
+      margin: 0 0 0.875rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #161616;
+      font-size: 1.35rem;
+    }
+    .details, .rows, .row, .strains { display: grid; }
+    .details, .rows { gap: 0.75rem; }
+    label { display: block; font-weight: 700; }
+    input, textarea, button {
+      font: inherit;
+      color: inherit;
+      border: 1px solid #666;
+      border-radius: 0.4rem;
+    }
+    input, textarea {
+      display: block;
+      width: 100%;
+      margin-top: 0.35rem;
+      padding: 0.65rem 0.75rem;
+      background: #fff;
+    }
+    input { min-height: 54px; min-width: 0; }
+    section { margin-top: 2rem; }
+    .row {
+      gap: 0.5rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #d5d5d5;
+    }
+    .strains {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.375rem;
+    }
+    button {
+      min-height: 54px;
+      padding: 0.55rem 0.45rem;
+      background: #fff;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .product {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding-inline: 0.75rem;
+      text-align: left;
+      background: #f3f3f3;
+    }
+    .check {
+      display: grid;
+      place-items: center;
+      flex: 0 0 1.4rem;
+      height: 1.4rem;
+      border: 2px solid currentColor;
+      border-radius: 0.2rem;
+      line-height: 1;
+    }
+    .product[aria-pressed="true"] .check::before { content: "✓"; }
+    button[aria-pressed="true"], #send {
+      background: #161616;
+      border-color: #161616;
+      color: #fff;
+    }
+    :focus-visible {
+      outline: 3px solid #0057b8;
+      outline-offset: 2px;
+    }
+    #send {
+      width: 100%;
+      margin-top: 1.5rem;
+      font-size: 1.125rem;
+    }
+    #message-preview { margin-top: 1rem; }
+    textarea { resize: vertical; }
+    @media (min-width: 36rem) {
+      .details { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    }
+    @media (min-width: 44rem) {
+      .row {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 0.75rem;
+      }
+      .strains { align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Inventory Check Sheet</h1>
+    <div class="details">
+      <label for="store">Store
+        <input id="store" type="text">
+      </label>
+      <label for="date">Date
+        <input id="date" type="date">
+      </label>
+    </div>
+    <div id="inventory"></div>
+    <button id="send" type="button">Send</button>
+    <div id="message-preview" hidden>
+      <label for="message">Composed message</label>
+      <textarea id="message" rows="8" readonly></textarea>
+    </div>
+  </main>
+  <script>
+    const PHONE = "";
+    const sections = [
+      {
+        name: "Product Lines",
+        products: [
+          "1G Joints",
+          "1G Flavor Infused Joints",
+          "1G Strain Specific Infused Joints",
+          "2G Strain Specific Infused Glass Tip Joints",
+          "1G Blunts",
+          "1.75G Glass Tip Blunts",
+          "2G Flavor Infused Glass Tip Blunts",
+          "2G Strain Specific Infused Glass Tip Blunts",
+          "4G Legends Pre-Roll Packs",
+          "2G Dabs"
+        ]
+      },
+      {
+        name: "Pre-rolls",
+        products: [
+          "Blueberry Banana Pancakes",
+          "Fruit Punch",
+          "Grape Ape",
+          "Kiwi Kemberry",
+          "Peach Rings",
+          "Pineapple Express",
+          "Twisted Maui Waui"
+        ]
+      },
+      {
+        name: "Cartridges",
+        products: [
+          "Apricot Tsunami",
+          "Blueberry Kush",
+          "Cherry Pie",
+          "Pineapple Orange",
+          "Sour Apple",
+          "Strawberry Banana"
+        ]
+      }
+    ];
+    const strains = ["Sativa", "Hybrid", "Indica"];
+    const store = document.getElementById("store");
+    const date = document.getElementById("date");
+    const inventory = document.getElementById("inventory");
+    const message = document.getElementById("message");
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+    date.value = `${today.getFullYear()}-${month}-${day}`;
+
+    function toggleButton(label) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.setAttribute("aria-pressed", "false");
+      return button;
+    }
+
+    function isPressed(button) {
+      return button.getAttribute("aria-pressed") === "true";
+    }
+
+    function renderProduct(name, id) {
+      const row = document.createElement("div");
+      row.className = "row";
+
+      const product = toggleButton(name);
+      product.className = "product";
+      const check = document.createElement("span");
+      check.className = "check";
+      check.setAttribute("aria-hidden", "true");
+      const productName = document.createElement("span");
+      productName.id = id;
+      productName.textContent = name;
+      product.replaceChildren(check, productName);
+      product.addEventListener("click", () => {
+        product.setAttribute("aria-pressed", String(!isPressed(product)));
+      });
+
+      const choices = document.createElement("div");
+      choices.className = "strains";
+      choices.setAttribute("role", "group");
+      choices.setAttribute("aria-labelledby", id);
+      for (const strain of strains) {
+        choices.append(toggleButton(strain));
+      }
+      choices.addEventListener("click", ({ target }) => {
+        if (target.tagName !== "BUTTON") return;
+        const shouldSelect = !isPressed(target);
+        for (const choice of choices.children) {
+          choice.setAttribute("aria-pressed", String(choice === target && shouldSelect));
+        }
+      });
+
+      row.append(product, choices);
+      return { name, row, product, choices };
+    }
+
+    const renderedSections = sections.map(({ name, products }, sectionIndex) => {
+      const section = document.createElement("section");
+      const heading = document.createElement("h2");
+      heading.textContent = name;
+      const rows = document.createElement("div");
+      rows.className = "rows";
+      const productsByRow = products.map((product, index) =>
+        renderProduct(product, `product-${sectionIndex}-${index}`)
+      );
+      rows.append(...productsByRow.map(({ row }) => row));
+      section.append(heading, rows);
+      inventory.append(section);
+      return { name, products: productsByRow };
+    });
+
+    window.buildSmsLink = function buildSmsLink(
+      body,
+      ua = navigator.userAgent,
+      touchPoints = navigator.maxTouchPoints
+    ) {
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+        (/Macintosh/i.test(ua) && touchPoints > 1);
+      return `sms:${PHONE}${isIOS ? "&" : "?"}body=${encodeURIComponent(body)}`;
+    };
+
+    document.getElementById("send").addEventListener("click", () => {
+      const lines = ["Inventory Check Sheet", `Store: ${store.value}`, `Date: ${date.value}`];
+      for (const section of renderedSections) {
+        const entries = [];
+        for (const { name, product, choices } of section.products) {
+          const selected = Array.from(choices.children).find(isPressed);
+          if (selected || isPressed(product)) {
+            entries.push(`- ${name}${selected ? ` (${selected.textContent})` : ""}`);
+          }
+        }
+        if (entries.length) lines.push(`${section.name}:`, ...entries);
+      }
+      message.value = lines.join("\n");
+      document.getElementById("message-preview").hidden = false;
+      window.location.href = window.buildSmsLink(message.value);
+    });
+  </script>
+</body>
+</html>
