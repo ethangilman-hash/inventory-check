@@ -22,14 +22,13 @@
       font-size: clamp(1.9rem, 5vw, 3rem);
       line-height: 1.1;
     }
-    h2 {
-      margin: 0 0 0.875rem;
-      padding-bottom: 0.5rem;
-      border-bottom: 2px solid #161616;
-      font-size: 1.35rem;
+    .details, .rows, .row, .chips { display: grid; }
+    .details { gap: 0.75rem; }
+    .hint { margin: 1rem 0; font-size: 0.875rem; }
+    .rows {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
     }
-    .details, .rows, .row, .strains { display: grid; }
-    .details, .rows { gap: 0.75rem; }
     label { display: block; font-weight: 700; }
     input, textarea, button {
       font: inherit;
@@ -45,15 +44,32 @@
       background: #fff;
     }
     input { min-height: 54px; min-width: 0; }
-    section { margin-top: 2rem; }
     .row {
+      grid-template-columns: minmax(0, 1fr);
       gap: 0.5rem;
       padding-bottom: 0.75rem;
       border-bottom: 1px solid #d5d5d5;
     }
-    .strains {
+    .chips {
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 0.375rem;
+    }
+    .chips.multiple-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chip {
+      position: relative;
+      padding-inline-end: 1.85rem;
+      overflow-wrap: anywhere;
+    }
+    .count {
+      position: absolute;
+      inset-inline-end: 0.25rem;
+      top: 50%;
+      transform: translateY(-50%);
+      padding: 0 0.2rem;
+      border-radius: 0.5rem;
+      background: #fff;
+      color: #161616;
+      font-size: 0.75rem;
     }
     button {
       min-height: 54px;
@@ -101,11 +117,7 @@
       .details { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
     }
     @media (min-width: 44rem) {
-      .row {
-        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-        gap: 0.75rem;
-      }
-      .strains { align-items: stretch; }
+      .chips.multiple-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -120,7 +132,8 @@
         <input id="date" type="date">
       </label>
     </div>
-    <div id="inventory"></div>
+    <p class="hint">Tap again to add more (×2, ×3)</p>
+    <div id="inventory" class="rows"></div>
     <button id="send" type="button">Send</button>
     <div id="message-preview" hidden>
       <label for="message">Composed message</label>
@@ -129,47 +142,37 @@
   </main>
   <script>
     const PHONE = "";
-    const sections = [
-      {
-        name: "Product Lines",
-        products: [
-          "1G Joints",
-          "1G Flavor Infused Joints",
-          "1G Strain Specific Infused Joints",
-          "2G Strain Specific Infused Glass Tip Joints",
-          "1G Blunts",
-          "1.75G Glass Tip Blunts",
-          "2G Flavor Infused Glass Tip Blunts",
-          "2G Strain Specific Infused Glass Tip Blunts",
-          "4G Legends Pre-Roll Packs",
-          "2G Dabs"
-        ]
-      },
-      {
-        name: "Pre-rolls",
-        products: [
-          "Blueberry Banana Pancakes",
-          "Fruit Punch",
-          "Grape Ape",
-          "Kiwi Kemberry",
-          "Peach Rings",
-          "Pineapple Express",
-          "Twisted Maui Waui"
-        ]
-      },
-      {
-        name: "Cartridges",
-        products: [
-          "Apricot Tsunami",
-          "Blueberry Kush",
-          "Cherry Pie",
-          "Pineapple Orange",
-          "Sour Apple",
-          "Strawberry Banana"
-        ]
-      }
-    ];
     const strains = ["Sativa", "Hybrid", "Indica"];
+    const flavors = [
+      "Blueberry Banana Pancakes",
+      "Fruit Punch",
+      "Grape Ape",
+      "Kiwi Kemberry",
+      "Peach Rings",
+      "Pineapple Express",
+      "Twisted Maui Waui"
+    ];
+    const cartridges = [
+      "Apricot Tsunami",
+      "Blueberry Kush",
+      "Cherry Pie",
+      "Pineapple Orange",
+      "Sour Apple",
+      "Strawberry Banana"
+    ];
+    const products = [
+      ["1G Joints", strains],
+      ["1G Flavor Infused Joints", flavors],
+      ["1G Strain Specific Infused Joints", strains],
+      ["2G Strain Specific Infused Glass Tip Joints", strains],
+      ["1G Blunts", strains],
+      ["1.75G Glass Tip Blunts", strains],
+      ["2G Flavor Infused Glass Tip Blunts", flavors],
+      ["2G Strain Specific Infused Glass Tip Blunts", strains],
+      ["4G Legends Pre-Roll Packs", strains],
+      ["2G Dabs", strains],
+      ["Cartridges", cartridges]
+    ];
     const store = document.getElementById("store");
     const date = document.getElementById("date");
     const inventory = document.getElementById("inventory");
@@ -191,7 +194,29 @@
       return button.getAttribute("aria-pressed") === "true";
     }
 
-    function renderProduct(name, id) {
+    function renderChip(label) {
+      const button = toggleButton(label);
+      button.className = "chip";
+      button.setAttribute("aria-label", `${label}, count 0`);
+
+      const badge = document.createElement("span");
+      badge.className = "count";
+      badge.setAttribute("aria-hidden", "true");
+      badge.hidden = true;
+      button.append(badge);
+
+      const chip = { label, button, count: 0 };
+      button.addEventListener("click", () => {
+        chip.count = (chip.count + 1) % 4;
+        button.setAttribute("aria-pressed", String(chip.count > 0));
+        button.setAttribute("aria-label", `${label}, count ${chip.count}`);
+        badge.hidden = chip.count < 2;
+        badge.textContent = chip.count > 1 ? `×${chip.count}` : "";
+      });
+      return chip;
+    }
+
+    function renderProduct(name, options, id) {
       const row = document.createElement("div");
       row.className = "row";
 
@@ -209,38 +234,20 @@
       });
 
       const choices = document.createElement("div");
-      choices.className = "strains";
+      choices.className = options.length > 3 ? "chips multiple-options" : "chips";
       choices.setAttribute("role", "group");
       choices.setAttribute("aria-labelledby", id);
-      for (const strain of strains) {
-        choices.append(toggleButton(strain));
-      }
-      choices.addEventListener("click", ({ target }) => {
-        if (target.tagName !== "BUTTON") return;
-        const shouldSelect = !isPressed(target);
-        for (const choice of choices.children) {
-          choice.setAttribute("aria-pressed", String(choice === target && shouldSelect));
-        }
-      });
+      const chips = options.map(renderChip);
+      choices.append(...chips.map(({ button }) => button));
 
       row.append(product, choices);
-      return { name, row, product, choices };
+      inventory.append(row);
+      return { name, product, chips };
     }
 
-    const renderedSections = sections.map(({ name, products }, sectionIndex) => {
-      const section = document.createElement("section");
-      const heading = document.createElement("h2");
-      heading.textContent = name;
-      const rows = document.createElement("div");
-      rows.className = "rows";
-      const productsByRow = products.map((product, index) =>
-        renderProduct(product, `product-${sectionIndex}-${index}`)
-      );
-      rows.append(...productsByRow.map(({ row }) => row));
-      section.append(heading, rows);
-      inventory.append(section);
-      return { name, products: productsByRow };
-    });
+    const renderedProducts = products.map(([name, options], index) =>
+      renderProduct(name, options, `product-${index}`)
+    );
 
     window.buildSmsLink = function buildSmsLink(
       body,
@@ -254,15 +261,14 @@
 
     document.getElementById("send").addEventListener("click", () => {
       const lines = ["Inventory Check Sheet", `Store: ${store.value}`, `Date: ${date.value}`];
-      for (const section of renderedSections) {
-        const entries = [];
-        for (const { name, product, choices } of section.products) {
-          const selected = Array.from(choices.children).find(isPressed);
-          if (selected || isPressed(product)) {
-            entries.push(`- ${name}${selected ? ` (${selected.textContent})` : ""}`);
-          }
+      for (const { name, product, chips } of renderedProducts) {
+        const selected = chips.filter(({ count }) => count > 0)
+          .map(({ label, count }) => count > 1 ? `${label} ×${count}` : label);
+        if (selected.length) {
+          lines.push(`- ${name}: ${selected.join(", ")}`);
+        } else if (isPressed(product)) {
+          lines.push(`- ${name}`);
         }
-        if (entries.length) lines.push(`${section.name}:`, ...entries);
       }
       message.value = lines.join("\n");
       document.getElementById("message-preview").hidden = false;
